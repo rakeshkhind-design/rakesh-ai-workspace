@@ -98,71 +98,145 @@ textarea{width:100%;resize:none;background:transparent;border:0;outline:0;color:
   </footer>
 </main>
 
+
 <script>
-let chats=JSON.parse(localStorage.getItem('rakeshChats')||'[]');
-let current=[];
-function save(){
-  localStorage.setItem('rakeshChats',JSON.stringify(chats));
+let chats = JSON.parse(localStorage.getItem('rakeshChats') || '[]');
+let current = [];
+let sending = false;
+
+function save() {
+  localStorage.setItem('rakeshChats', JSON.stringify(chats));
   renderHistory();
 }
-function renderHistory(){
-  const box=document.getElementById('history');
-  box.innerHTML='';
-  chats.forEach((c,i)=>{
-    const b=document.createElement('button');
-    b.textContent=c.title;
-    b.onclick=()=>openChat(i);
+
+function renderHistory() {
+  const box = document.getElementById('history');
+  box.innerHTML = '';
+
+  chats.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.textContent = c.title;
+    b.onclick = () => openChat(i);
     box.appendChild(b);
   });
 }
-function newChat(){
-  current=[];
-  document.getElementById('messages').innerHTML='';
-  document.getElementById('welcome').style.display='block';
-  document.getElementById('prompt').value='';
+
+function newChat() {
+  current = [];
+  document.getElementById('messages').innerHTML = '';
+  document.getElementById('welcome').style.display = 'block';
+  document.getElementById('prompt').value = '';
   document.getElementById('sidebar').classList.remove('open');
 }
-function openChat(i){
-  current=chats[i].messages;
-  document.getElementById('messages').innerHTML='';
-  document.getElementById('welcome').style.display='none';
-  current.forEach(m=>addBubble(m.text,m.role));
+
+function openChat(i) {
+  current = chats[i].messages;
+  document.getElementById('messages').innerHTML = '';
+  document.getElementById('welcome').style.display = 'none';
+
+  current.forEach(m => addBubble(m.text, m.role));
   document.getElementById('sidebar').classList.remove('open');
 }
-function addBubble(text,role){
-  const b=document.createElement('div');
-  b.className='message '+role;
-  b.textContent=text;
+
+function addBubble(text, role) {
+  const b = document.createElement('div');
+  b.className = 'message ' + role;
+  b.textContent = text;
   document.getElementById('messages').appendChild(b);
-  document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;
+  document.getElementById('chat').scrollTop =
+    document.getElementById('chat').scrollHeight;
 }
-function sendMessage(){
-  const input=document.getElementById('prompt');
-  const text=input.value.trim();
-  if(!text)return;
-  document.getElementById('welcome').style.display='none';
-  current.push({role:'user',text});
-  addBubble(text,'user');
-  input.value='';
-  const reply='यह RAKESH AI का Demo Mode है। अभी वास्तविक AI API कनेक्ट नहीं है। जल्द ही आप यहाँ Gemini, OpenAI, Claude और DeepSeek से जवाब प्राप्त कर सकेंगे।';
-  current.push({role:'bot',text:reply});
-  addBubble(reply,'bot');
-  if(!chats.length || chats[0].messages!==current){
-    chats.unshift({title:text.slice(0,35),messages:current});
+
+async function sendMessage() {
+  if (sending) return;
+
+  const input = document.getElementById('prompt');
+  const text = input.value.trim();
+  if (!text) return;
+
+  sending = true;
+  const sendButton = document.querySelector(
+    '.controls button:last-child'
+  );
+
+  sendButton.disabled = true;
+  sendButton.textContent = 'Thinking...';
+
+  document.getElementById('welcome').style.display = 'none';
+
+  if (!chats.some(c => c.messages === current)) {
+    chats.unshift({
+      title: text.slice(0, 35),
+      messages: current
+    });
   }
+
+  current.push({ role: 'user', text });
+  addBubble(text, 'user');
+  input.value = '';
   save();
+
+  const loading = document.createElement('div');
+  loading.className = 'message bot';
+  loading.textContent = 'RAKESH AI is thinking...';
+  document.getElementById('messages').appendChild(loading);
+
+  try {
+    const response = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ message: text })
+    });
+
+    const data = await response.json();
+    loading.remove();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'AI request failed.');
+    }
+
+    const reply = data.reply || 'No response received.';
+    current.push({ role: 'bot', text: reply });
+    addBubble(reply, 'bot');
+    save();
+
+  } catch (error) {
+    loading.remove();
+    const errorMessage =
+      'Sorry, RAKESH AI could not respond: ' + error.message;
+
+    current.push({ role: 'bot', text: errorMessage });
+    addBubble(errorMessage, 'bot');
+    save();
+
+  } finally {
+    sending = false;
+    sendButton.disabled = false;
+    sendButton.textContent = '↑ Send';
+  }
 }
-function toggleMenu(){
+
+function toggleMenu() {
   document.getElementById('sidebar').classList.toggle('open');
 }
-function selectFeature(name){
+
+function selectFeature(name) {
   newChat();
-  document.getElementById('prompt').value=name+' के बारे में बताइए';
+  document.getElementById('prompt').value =
+    name + ' के बारे में बताइए';
 }
-document.getElementById('prompt').addEventListener('keydown',e=>{
-  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}
+
+document.getElementById('prompt').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
 });
+
 renderHistory();
 </script>
+
 </body>
 </html>
