@@ -1,0 +1,168 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAKESH AI - Multi AI Platform</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#212121;color:#eee;height:100vh;display:flex}
+.sidebar{width:260px;background:#171717;padding:18px;display:flex;flex-direction:column;gap:14px}
+.brand{font-size:23px;font-weight:bold;color:white;margin:8px 0 22px}
+.brand span{color:#38bdf8}
+button{cursor:pointer;border:0;border-radius:9px;padding:11px;color:#eee;background:#303030;font-size:14px}
+button:hover{background:#414141}
+.newchat{background:#303030;text-align:left}
+.section{font-size:12px;color:#999;margin-top:15px}
+.history{display:flex;flex-direction:column;gap:6px;overflow:auto}
+.history button{text-align:left;background:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history button:hover{background:#303030}
+.sidebar-bottom{margin-top:auto;color:#aaa;font-size:13px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.topbar{height:62px;border-bottom:1px solid #383838;display:flex;align-items:center;justify-content:space-between;padding:0 22px}
+.topbar strong{font-size:17px}
+.model{background:#303030;border:1px solid #555;padding:9px;border-radius:9px;color:white}
+.chat{flex:1;overflow:auto;padding:25px 15px}
+.welcome{text-align:center;margin:10vh auto 30px}
+.welcome h1{font-size:32px}
+.welcome p{color:#aaa}
+.messages{max-width:800px;margin:auto;display:flex;flex-direction:column;gap:20px}
+.message{padding:15px 18px;border-radius:15px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{background:#343434;align-self:flex-end;max-width:85%}
+.bot{background:#292929;align-self:flex-start;max-width:90%}
+.input-area{padding:15px 20px 24px}
+.input-box{max-width:800px;margin:auto;background:#303030;border:1px solid #555;border-radius:17px;padding:12px}
+textarea{width:100%;resize:none;background:transparent;border:0;outline:0;color:white;font-size:16px;min-height:48px;font-family:Arial}
+.controls{display:flex;align-items:center;justify-content:space-between}
+.hint{text-align:center;color:#888;font-size:11px;margin-top:12px}
+.menu{display:none}
+@media(max-width:700px){
+.sidebar{position:fixed;z-index:5;left:-270px;top:0;bottom:0;transition:.25s}
+.sidebar.open{left:0}
+.menu{display:block}
+.welcome h1{font-size:25px}
+.topbar{padding:0 12px}
+.chat{padding:15px 10px}
+.input-area{padding:10px}
+}
+</style>
+</head>
+<body>
+<aside class="sidebar" id="sidebar">
+  <div class="brand">RAKESH <span>AI</span></div>
+  <button class="newchat" onclick="newChat()">＋ New Chat</button>
+  <button onclick="newChat()">⌕ Search / New Chat</button>
+  <div class="section">YOUR WORKSPACE</div>
+  <button onclick="selectFeature('Compare AI')">⇄ Compare AI</button>
+  <button onclick="selectFeature('Video Creator')">▣ Video Creator</button>
+  <button onclick="selectFeature('Image Creator')">▧ Image Creator</button>
+  <button onclick="selectFeature('Connect API')">⚙ Connect API</button>
+  <div class="section">RECENT CHATS</div>
+  <div class="history" id="history"></div>
+  <div class="sidebar-bottom">RAKESH AI · Demo Version<br><br>Settings · My Account</div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <button class="menu" onclick="toggleMenu()">☰</button>
+      <strong>RAKESH AI</strong>
+    </div>
+    <select class="model" id="model">
+      <option>Demo AI</option>
+      <option>Gemini (Coming Soon)</option>
+      <option>OpenAI (Coming Soon)</option>
+      <option>Claude (Coming Soon)</option>
+      <option>DeepSeek (Coming Soon)</option>
+    </select>
+  </header>
+
+  <section class="chat" id="chat">
+    <div class="welcome" id="welcome">
+      <h1>What can I help you with?</h1>
+      <p>Your All-in-One AI Workspace</p>
+    </div>
+    <div class="messages" id="messages"></div>
+  </section>
+
+  <footer class="input-area">
+    <div class="input-box">
+      <textarea id="prompt" placeholder="Message RAKESH AI..." rows="2"></textarea>
+      <div class="controls">
+        <button onclick="alert('File upload will be added in a future version.')">＋ Attach</button>
+        <button onclick="sendMessage()" style="background:#38bdf8;color:#111;font-weight:bold">↑ Send</button>
+      </div>
+    </div>
+    <div class="hint">Demo Mode · Real AI API connection coming soon</div>
+  </footer>
+</main>
+
+<script>
+let chats=JSON.parse(localStorage.getItem('rakeshChats')||'[]');
+let current=[];
+function save(){
+  localStorage.setItem('rakeshChats',JSON.stringify(chats));
+  renderHistory();
+}
+function renderHistory(){
+  const box=document.getElementById('history');
+  box.innerHTML='';
+  chats.forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.textContent=c.title;
+    b.onclick=()=>openChat(i);
+    box.appendChild(b);
+  });
+}
+function newChat(){
+  current=[];
+  document.getElementById('messages').innerHTML='';
+  document.getElementById('welcome').style.display='block';
+  document.getElementById('prompt').value='';
+  document.getElementById('sidebar').classList.remove('open');
+}
+function openChat(i){
+  current=chats[i].messages;
+  document.getElementById('messages').innerHTML='';
+  document.getElementById('welcome').style.display='none';
+  current.forEach(m=>addBubble(m.text,m.role));
+  document.getElementById('sidebar').classList.remove('open');
+}
+function addBubble(text,role){
+  const b=document.createElement('div');
+  b.className='message '+role;
+  b.textContent=text;
+  document.getElementById('messages').appendChild(b);
+  document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight;
+}
+function sendMessage(){
+  const input=document.getElementById('prompt');
+  const text=input.value.trim();
+  if(!text)return;
+  document.getElementById('welcome').style.display='none';
+  current.push({role:'user',text});
+  addBubble(text,'user');
+  input.value='';
+  const reply='यह RAKESH AI का Demo Mode है। अभी वास्तविक AI API कनेक्ट नहीं है। जल्द ही आप यहाँ Gemini, OpenAI, Claude और DeepSeek से जवाब प्राप्त कर सकेंगे।';
+  current.push({role:'bot',text:reply});
+  addBubble(reply,'bot');
+  if(!chats.length || chats[0].messages!==current){
+    chats.unshift({title:text.slice(0,35),messages:current});
+  }
+  save();
+}
+function toggleMenu(){
+  document.getElementById('sidebar').classList.toggle('open');
+}
+function selectFeature(name){
+  newChat();
+  document.getElementById('prompt').value=name+' के बारे में बताइए';
+}
+document.getElementById('prompt').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage()}
+});
+renderHistory();
+</script>
+</body>
+</html>
